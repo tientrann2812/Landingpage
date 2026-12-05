@@ -24,8 +24,12 @@ Project làm video bằng Remotion (React + TypeScript).
    `--browser-executable=/opt/pw-browsers/chromium_headless_shell-1194/chrome-linux/headless_shell`
 4. Commit rồi push lên nhánh `master` (không commit `out/`). Sau đó nhắc người dùng chạy `git pull`.
 
-## Đăng bài mạng xã hội (Zapier → Buffer)
-- Đăng qua Zapier connector → Buffer, action "Add to Queue". Buffer có 3 kênh: TikTok `ryyfc.legit`, YouTube `Ryy TV`, Facebook Page `Ryy TV` (múi giờ Asia/Ho_Chi_Minh).
+## Đăng bài mạng xã hội (Buffer API)
+- Đăng qua Buffer GraphQL API: `POST https://api.buffer.com` (key `BUFFER_API_KEY` là network secret, proxy tự gắn, không cần header). Không dùng Zapier để đăng video (Zapier kẹt file >~100MB); Zapier chỉ dùng để đọc/sửa Google Sheet.
+- Kênh (organization `6ad70d6a8eb97bdea3931f0f`): TikTok `ryyfc.legit` = `6ad70e63778b240e2f65d535`, YouTube `Ryy TV` = `6ad70e07778b240e2f65d357`, Facebook Page `Ryy TV` = `6ad70d91778b240e2f65d08d`. Múi giờ Asia/Ho_Chi_Minh (giờ VN = UTC+7).
+- `createPost` input: `channelId`, `text`, `schedulingType: automatic`, `mode: customScheduled` + `dueAt` (UTC ISO), hoặc `mode: shareNow` khi bảng ghi "now"; `assets: [{video:{url}}]`. Facebook: `metadata.facebook.type = reel`, nếu lỗi "no longer than 1m 30s" thì dùng `post`. YouTube: `metadata.youtube {title, categoryId:"20", privacy:public, madeForKids:false, ...}`. TikTok/Reels cần video ≥ 3 giây.
+- Sửa/hủy bài đã hẹn: `editPost` (id, dueAt, mode, text...) / `deletePost`. Xem bài: query `posts(input:{organizationId, filter:{status, createdAt}})`.
+- Buffer gói free: tối đa 10 bài đang hẹn giờ mỗi kênh (LimitReachedError) → hẹn phần còn lại khi bài cũ đã đăng.
 - Video nằm trên Google Drive `tientran.dth98@gmail.com`. File phải để "Bất kỳ ai có đường liên kết" (người dùng tự bật, Drive tool không bật được). Link video cho Buffer: `https://drive.usercontent.google.com/download?id=<FILE_ID>&export=download&confirm=t`
 - Bảng lịch: Google Sheet "Lich dang MXH" (id `1eNS8ilU7wMouUwwZ-CGzU5PaKBZ5UEJS3ueYSEuFxug`), cột: Ten file video, Trang dang, Ngay dang, Gio dang, Caption, Hashtag, Trang thai (`Cho` / `Da hen gio` / `Da dang`), Link bai dang, Ghi chu. Cập nhật trạng thái sau khi đăng/hẹn giờ.
 - Caption / tiêu đề: lấy NGUYÊN VĂN cột Caption, không thêm không bớt gì (không thêm tên game, "Phần N", "| Ryy TV", emoji hay câu kêu gọi bình luận). Chỉ nối thêm hashtag ở dòng dưới.
