@@ -25,7 +25,7 @@ Project làm video bằng Remotion (React + TypeScript).
 4. Commit rồi push lên nhánh `master` (không commit `out/`). Sau đó nhắc người dùng chạy `git pull`.
 
 ## Đăng bài mạng xã hội (Buffer API)
-- Đăng qua Buffer GraphQL API: `POST https://api.buffer.com` (key `BUFFER_API_KEY` là network secret, proxy tự gắn, không cần header). Không dùng Zapier để đăng video (Zapier kẹt file >~100MB); Zapier chỉ dùng để đọc/sửa Google Sheet.
+- Đăng qua Buffer GraphQL API: `POST https://api.buffer.com` (key `BUFFER_API_KEY` là network secret, proxy tự gắn, không cần header). Không dùng Zapier để đăng video (Zapier kẹt file >~100MB); Đọc/sửa Google Sheet bằng connector Google Sheets (get_values / update_values, tab `SCHEDULE`); Zapier dự phòng.
 - Kênh (organization `6ad70d6a8eb97bdea3931f0f`): TikTok `ryyfc.legit` = `6ad70e63778b240e2f65d535`, YouTube `Ryy TV` = `6ad70e07778b240e2f65d357`, Facebook Page `Ryy TV` = `6ad70d91778b240e2f65d08d`. Múi giờ Asia/Ho_Chi_Minh (giờ VN = UTC+7).
 - `createPost` input: `channelId`, `text`, `schedulingType: automatic`, `mode: customScheduled` + `dueAt` (UTC ISO), hoặc `mode: shareNow` khi bảng ghi "now"; `assets: [{video:{url}}]`. Facebook: `metadata.facebook.type = reel`, nếu lỗi "no longer than 1m 30s" thì dùng `post`. YouTube: `metadata.youtube {title, categoryId:"20", privacy:public, madeForKids:false, ...}`. TikTok/Reels cần video ≥ 3 giây.
 - Sửa/hủy bài đã hẹn: `editPost` (id, dueAt, mode, text...) / `deletePost`. Xem bài: query `posts(input:{organizationId, filter:{status, createdAt}})`.
