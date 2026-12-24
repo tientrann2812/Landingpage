@@ -1,6 +1,8 @@
 // ---------- Data ----------
 // { habits: [{ id, text }],
-//   days: { "YYYY-MM-DD": { done: [habitId], score: 0-100, journal: "" } } }
+//   days: { "YYYY-MM-DD": { done: [habitId], score: 0-100, journal: "" } },
+//   vision: { identity, revenue,
+//             stages: [{ title, goal, doneWhen, milestones: [{ id, text, done }] }] } }
 // Each day keeps its own score, so editing habits never changes past days.
 const KEY = 'ryy-journey';
 
@@ -38,15 +40,64 @@ const PROMPTS = [
   'Future Me ends the day by choosing tomorrow’s most important task.',
 ];
 
+const DEFAULT_STAGES = [
+  {
+    title: 'Stage 1: Build the English brand',
+    goal: 'Post English content consistently, grow and engage an audience, and learn what they struggle with.',
+    doneWhen: 'I have posted in English for 90 days, and I can name the 3 problems my audience asks about most.',
+    milestones: [
+      'Choose one main topic and one main English platform',
+      'Post English content for 30 days without missing twice in a row',
+      'Reach my first 1,000 English followers',
+      'Have 20 real conversations in DMs or comments',
+      'Write down the top 5 problems my audience struggles with',
+    ],
+  },
+  {
+    title: 'Stage 2: Validate the first offer',
+    goal: 'Turn audience problems into a small offer, and get my first buyers and testimonials.',
+    doneWhen: '10 people have paid for my offer, and 3 of them gave me a testimonial.',
+    milestones: [
+      'Pick one problem to solve',
+      'Write a one-page offer: who it is for, the result, the price',
+      'Show the offer to 10 people and note what they say',
+      'Get my first buyer',
+      'Collect 3 testimonials',
+      'Improve the offer from buyer feedback',
+    ],
+  },
+  {
+    title: 'Stage 3: Scale to $1M',
+    goal: 'Build a product ladder, email list, partnerships, systems, and team.',
+    doneWhen: 'My digital products have made $1,000,000 in total.',
+    milestones: [
+      'Build a product ladder: starter, main, and premium offer',
+      'Grow an email list of 10,000 people',
+      'Launch with my first partner',
+      'Write a simple system for every task that repeats',
+      'Build a team that runs the business day to day',
+    ],
+  },
+];
+
 function load() {
-  try {
-    const saved = JSON.parse(localStorage.getItem(KEY));
-    if (saved) return saved;
-  } catch {}
-  return {
+  const defaults = {
     habits: DEFAULT_HABITS.map((text, i) => ({ id: 'h' + (i + 1), text })),
     days: {},
+    vision: {
+      identity: 'I am an entrepreneur who built a $1M digital product business. I keep my promises to myself.',
+      revenue: 0,
+      stages: DEFAULT_STAGES.map((stage, s) => ({
+        ...stage,
+        milestones: stage.milestones.map((text, m) => ({ id: `s${s + 1}m${m + 1}`, text, done: false })),
+      })),
+    },
   };
+  try {
+    return { ...defaults, ...JSON.parse(localStorage.getItem(KEY)) };
+  } catch {
+    return defaults;
+  }
 }
 
 function save() {
@@ -57,12 +108,52 @@ function save() {
   }
 }
 
-// ---------- Today ----------
 const $ = id => document.getElementById(id);
+const state = load();
+
+// ---------- Shared lists ----------
+function renderChecklist(ul, items, isDone) {
+  ul.replaceChildren(...items.map(item => {
+    const box = Object.assign(document.createElement('input'), {
+      type: 'checkbox', id: item.id, checked: isDone(item),
+    });
+    const label = document.createElement('label');
+    label.append(box, item.text);
+    const li = document.createElement('li');
+    li.append(label);
+    return li;
+  }));
+}
+
+// One editable line with Up, Down and Delete. Nothing is stored until the form is saved.
+function addRow(rows, item = { id: 'n' + Date.now(), text: '' }) {
+  const row = document.createElement('div');
+  row.className = 'row';
+  row.dataset.id = item.id;
+  const text = Object.assign(document.createElement('textarea'), { rows: 2, value: item.text, ariaLabel: 'Text' });
+  const button = (name, action) => {
+    const b = Object.assign(document.createElement('button'), { type: 'button', textContent: name });
+    b.onclick = () => { action(); b.focus(); };
+    return b;
+  };
+  row.append(
+    text,
+    button('Up', () => row.previousElementSibling?.before(row)),
+    button('Down', () => row.nextElementSibling?.after(row)),
+    button('Delete', () => row.remove()),
+  );
+  rows.append(row);
+  return text;
+}
+
+const readRows = rows => [...rows.children]
+  .map(row => ({ id: row.dataset.id, text: row.querySelector('textarea').value.trim() }))
+  .filter(item => item.text);
+
+// ---------- Today ----------
 const pad = n => String(n).padStart(2, '0');
 const dateKey = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 
-const state = load();
 let today; // the date key currently on screen
 
 const getDay = () => state.days[today] ?? { done: [], score: 0, journal: '' };
@@ -85,16 +176,7 @@ function renderScore() {
 
 function renderHabits() {
   const { done } = getDay();
-  $('habits').replaceChildren(...state.habits.map(h => {
-    const box = Object.assign(document.createElement('input'), {
-      type: 'checkbox', id: h.id, checked: done.includes(h.id),
-    });
-    const label = document.createElement('label');
-    label.append(box, h.text);
-    const li = document.createElement('li');
-    li.append(label);
-    return li;
-  }));
+  renderChecklist($('habits'), state.habits, h => done.includes(h.id));
 }
 
 function renderToday() {
@@ -123,18 +205,6 @@ document.addEventListener('visibilitychange', () => {
 });
 
 // ---------- Edit habits ----------
-function addRow(habit = { id: 'h' + Date.now(), text: '' }) {
-  const row = document.createElement('div');
-  row.className = 'row';
-  row.dataset.id = habit.id;
-  const text = Object.assign(document.createElement('textarea'), { rows: 2, value: habit.text, ariaLabel: 'Habit' });
-  const remove = Object.assign(document.createElement('button'), { type: 'button', textContent: 'Delete' });
-  remove.onclick = () => row.remove();
-  row.append(text, remove);
-  $('rows').append(row);
-  return text;
-}
-
 function showEditor(open) {
   $('editor').hidden = !open;
   $('habits').hidden = $('edit').hidden = open;
@@ -142,20 +212,133 @@ function showEditor(open) {
 
 $('edit').onclick = () => {
   $('rows').replaceChildren();
-  state.habits.forEach(addRow);
+  state.habits.forEach(h => addRow($('rows'), h));
   showEditor(true);
 };
-$('add').onclick = () => addRow().focus();
+$('add').onclick = () => addRow($('rows')).focus();
 $('cancel').onclick = () => showEditor(false);
 $('editor').onsubmit = e => {
   e.preventDefault();
-  state.habits = [...$('rows').children]
-    .map(row => ({ id: row.dataset.id, text: row.querySelector('textarea').value.trim() }))
-    .filter(h => h.text);
+  state.habits = readRows($('rows'));
   updateDay({}); // recalculates today's score and saves
   renderHabits();
   renderScore();
   showEditor(false);
 };
 
+// ---------- Vision & Plan ----------
+const { vision } = state;
+const GOAL = 1000000;
+
+function renderIdentity() {
+  $('identity').textContent = vision.identity;
+}
+
+function showIdentityEditor(open) {
+  $('identityEditor').hidden = !open;
+  $('identity').hidden = $('identityEdit').hidden = open;
+}
+
+$('identityEdit').onclick = () => {
+  $('identityText').value = vision.identity;
+  showIdentityEditor(true);
+};
+$('identityCancel').onclick = () => showIdentityEditor(false);
+$('identityEditor').onsubmit = e => {
+  e.preventDefault();
+  vision.identity = $('identityText').value.trim() || vision.identity;
+  save();
+  renderIdentity();
+  showIdentityEditor(false);
+};
+
+function renderRevenue() {
+  const percent = (vision.revenue / GOAL) * 100;
+  $('earned').textContent = '$' + vision.revenue.toLocaleString('en-US');
+  $('earnedPercent').textContent = percent.toLocaleString('en-US', { maximumFractionDigits: 2 }) + '% of $1,000,000';
+  $('revenueBar').value = vision.revenue;
+}
+
+$('revenue').addEventListener('input', e => {
+  vision.revenue = Math.max(0, e.target.valueAsNumber || 0);
+  save();
+  renderRevenue();
+});
+
+function createStage(stage) {
+  const el = $('stageTemplate').content.cloneNode(true).firstElementChild;
+  const find = selector => el.querySelector(selector);
+  const form = find('form');
+  const rows = find('.rows');
+  const fields = ['title', 'goal', 'doneWhen'];
+
+  const renderProgress = () => {
+    const total = stage.milestones.length;
+    const done = stage.milestones.filter(m => m.done).length;
+    const percent = total ? Math.round((done / total) * 100) : 0;
+    find('.percent').textContent = percent + '%';
+    find('.count').textContent = `${done} of ${total} milestones`;
+    find('progress').value = percent;
+  };
+  const render = () => {
+    find('h2').textContent = stage.title;
+    find('.goal').textContent = stage.goal;
+    find('.doneWhen span').textContent = stage.doneWhen;
+    renderChecklist(find('ul'), stage.milestones, m => m.done);
+    renderProgress();
+  };
+  const showForm = open => {
+    form.hidden = !open;
+    find('.view').hidden = open;
+    el.scrollIntoView({ block: 'nearest' });
+  };
+
+  find('ul').addEventListener('change', e => {
+    stage.milestones.find(m => m.id === e.target.id).done = e.target.checked;
+    save();
+    renderProgress();
+  });
+  find('.edit').onclick = () => {
+    fields.forEach(name => { form.elements[name].value = stage[name]; });
+    rows.replaceChildren();
+    stage.milestones.forEach(m => addRow(rows, m));
+    showForm(true);
+  };
+  find('.add').onclick = () => addRow(rows).focus();
+  find('.cancel').onclick = () => showForm(false);
+  form.onsubmit = e => {
+    e.preventDefault();
+    fields.forEach(name => { stage[name] = form.elements[name].value.trim(); });
+    stage.milestones = readRows(rows).map(row => ({
+      ...row,
+      done: stage.milestones.some(m => m.id === row.id && m.done),
+    }));
+    save();
+    render();
+    showForm(false);
+  };
+
+  render();
+  return el;
+}
+
+// ---------- Tabs ----------
+const TABS = ['vision', 'today'];
+
+function showTab() {
+  const hash = location.hash.slice(1);
+  const tab = TABS.includes(hash) ? hash : 'today';
+  for (const name of TABS) {
+    $('page-' + name).hidden = name !== tab;
+    document.querySelector(`nav a[href="#${name}"]`).ariaCurrent = name === tab ? 'page' : null;
+  }
+  scrollTo(0, 0);
+}
+addEventListener('hashchange', showTab);
+
 renderToday();
+renderIdentity();
+renderRevenue();
+$('revenue').value = vision.revenue || '';
+$('stages').append(...vision.stages.map(createStage));
+showTab();

@@ -3,29 +3,25 @@
 <head>
 <meta charset="utf-8">
 <title>Ryy — $1M Journey</title>
-<meta name="claude:search" content="A personal daily habit tracker and journal for building a digital product business. You tick big daily checkboxes, watch a sun rise as the CEO score grows, read one prompt a day and write a short journal entry. Soft peach and rose sunrise look, made for a phone.">
+<meta name="claude:search" content="A personal daily habit tracker and journal for building a digital product business. You tick big daily checkboxes, watch a sun rise as the CEO score grows, write a short journal entry, and follow an editable three-stage roadmap with milestones and a revenue bar toward $1M. Soft peach and rose sunrise look, made for a phone.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#ffd3bd">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-<header id="sky">
+<p id="warning" role="alert" hidden>This browser is blocking storage, so your changes will not be saved.</p>
+
+<div id="page-today">
+<header class="sky" id="sky">
   <div id="sun"></div>
-  <svg viewBox="0 0 400 120" preserveAspectRatio="none" aria-hidden="true">
-    <path d="M0 62C70 20 130 34 200 56S330 84 400 34V120H0Z" fill="#f3a9a0"/>
-    <path d="M0 92C60 60 150 58 230 82S350 96 400 70V120H0Z" fill="#dc8390"/>
-    <path d="M0 112C90 84 180 100 250 104S360 104 400 98V120H0Z" fill="#fff3ec"/>
-  </svg>
   <div class="col">
     <p>Ryy — $1M Journey</p>
     <h1 id="date"></h1>
-    <p id="score" role="status"><strong id="percent"></strong><span id="count"></span></p>
+    <p id="score" class="figure" role="status"><strong id="percent"></strong><span id="count"></span></p>
   </div>
 </header>
 
 <main class="col">
-  <p id="warning" role="alert" hidden>This browser is blocking storage, so today's ticks and journal will not be saved.</p>
-
   <section id="prompt">
     <h2>How would she act?</h2>
     <p id="promptText"></p>
@@ -36,9 +32,9 @@
       <h2>CEO mode</h2>
       <button id="edit" type="button">Edit habits</button>
     </div>
-    <ul id="habits"></ul>
-    <form id="editor" hidden>
-      <div id="rows"></div>
+    <ul id="habits" class="checklist"></ul>
+    <form id="editor" class="editor" hidden>
+      <div id="rows" class="rows"></div>
       <button id="add" type="button">Add a habit</button>
       <div class="actions">
         <button id="cancel" type="button">Cancel</button>
@@ -53,6 +49,66 @@
     <p id="hint">Saves as you type.</p>
   </section>
 </main>
+</div>
+
+<div id="page-vision" hidden>
+<header class="sky">
+  <div class="col">
+    <p>Future Me</p>
+    <h1 id="identity"></h1>
+    <button id="identityEdit" type="button">Edit statement</button>
+    <form id="identityEditor" class="editor" hidden>
+      <textarea id="identityText" rows="4" aria-label="Future Me statement" required></textarea>
+      <div class="actions">
+        <button id="identityCancel" type="button">Cancel</button>
+        <button class="primary">Save statement</button>
+      </div>
+    </form>
+  </div>
+</header>
+
+<main class="col">
+  <section>
+    <h2>Road to $1M</h2>
+    <p class="figure"><strong id="earned"></strong><span id="earnedPercent"></span></p>
+    <progress id="revenueBar" max="1000000" aria-label="Revenue toward $1M"></progress>
+    <label class="field">Total revenue so far (USD)
+      <input id="revenue" type="number" min="0" step="any" inputmode="decimal" placeholder="0">
+    </label>
+  </section>
+  <div id="stages"></div>
+</main>
+</div>
+
+<nav aria-label="Tabs">
+  <a href="#vision">Vision &amp; Plan</a>
+  <a href="#today">Today</a>
+</nav>
+
+<template id="stageTemplate">
+  <section class="stage">
+    <div class="view">
+      <div class="head"><h2></h2><button class="edit" type="button">Edit</button></div>
+      <p class="goal"></p>
+      <p class="figure"><strong class="percent"></strong><span class="count"></span></p>
+      <progress max="100" aria-label="Stage progress"></progress>
+      <ul class="checklist"></ul>
+      <p class="doneWhen"><b>Done when</b> <span></span></p>
+    </div>
+    <form class="editor" hidden>
+      <label class="field">Stage name <textarea name="title" rows="1" required></textarea></label>
+      <label class="field">Goal <textarea name="goal" rows="3"></textarea></label>
+      <b>Milestones</b>
+      <div class="rows"></div>
+      <button class="add" type="button">Add a milestone</button>
+      <label class="field">Done when <textarea name="doneWhen" rows="2"></textarea></label>
+      <div class="actions">
+        <button class="cancel" type="button">Cancel</button>
+        <button class="primary">Save stage</button>
+      </div>
+    </form>
+  </section>
+</template>
 <script src="app.js"></script>
 </body>
 </html>
