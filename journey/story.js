@@ -6,7 +6,7 @@ const DEFAULT_SCENES = [
   'My mornings belong to me. I train at the gym, and I play tennis until I am laughing and out of breath. I write in my journal. I read a few pages. I walk Merry and chat with the neighbors in easy, confident English. I am a woman who takes care of her body and her mind first.',
   'I wake up to sales notifications. My digital products have earned millions, and they keep earning while I sleep. I read one message slowly. My work helped someone start again. I smile, because the money is real and the help is real. I am a woman who is paid well for doing good.',
   'Thousands of people are waiting for my stream to start. I am one of the best-known streamers in America, and I still feel like myself. Today I am working with a creator I admire. We talk as equals, because we are equals. The chat lights up, and I feel at home.',
-  'People feel lucky to be around me, and I feel lucky too. I listen well. I laugh easily. Amazing people like Conor are drawn to me, and I never have to chase. Love feels like coming home. It is warm, safe, and simple. I am a woman who is loved for exactly who she is.',
+  'People feel lucky to be around me, and I feel lucky too. I listen well. I laugh easily. Amazing, smart, and successful people want to be around me. We talk for hours about ideas, business, and life. They respect me, and we help each other grow. I never have to chase. Love feels like coming home. It is warm, safe, and simple. I am a woman who is loved for exactly who she is.',
 ];
 
 const BREATHS = [

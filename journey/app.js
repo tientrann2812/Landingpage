@@ -81,6 +81,10 @@ const DEFAULT_STAGES = [
   },
 ];
 
+// Scenes and stories saved by an earlier version still contain the old line.
+const OLD_LINE = 'Amazing people like Conor are drawn to me, and I never have to chase.';
+const NEW_LINE = 'Amazing, smart, and successful people want to be around me. We talk for hours about ideas, business, and life. They respect me, and we help each other grow. I never have to chase.';
+
 function load() {
   const defaults = {
     habits: DEFAULT_HABITS.map((text, i) => ({ id: 'h' + (i + 1), text })),
@@ -98,7 +102,7 @@ function load() {
     },
   };
   try {
-    return { ...defaults, ...JSON.parse(localStorage.getItem(KEY)) };
+    return { ...defaults, ...JSON.parse(localStorage.getItem(KEY)?.replaceAll(OLD_LINE, NEW_LINE) ?? null) };
   } catch {
     return defaults;
   }
