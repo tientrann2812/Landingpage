@@ -33,6 +33,16 @@ The link is public to anyone who has it, but your data is not: it is only on you
 Choose a voice in **Manifest → Voice**. The list comes from your device, so each phone or computer shows different ones.
 Names with "Natural", "Premium" or "Enhanced" sound the most human. On a computer, Microsoft Edge has free "Natural" voices.
 
+## AI voice (ElevenLabs, optional)
+
+1. Create an account at https://elevenlabs.io and create an API key. If it asks for permissions, allow **Text to Speech** and reading **Voices**, nothing else. Set a credit limit if it offers one.
+2. In the app **on your phone**, open **Manifest → AI voice**, paste the key and tap **Connect**.
+3. Choose a voice at the top of the Manifest tab.
+
+- Never put the key in these files: the site is public. The app keeps it only in your browser, and not in the backup file.
+- Each sentence is saved on your device after the first listen. Stories reuse sentences, so credits are mostly spent in the first days, or after you change the voice or your scenes.
+- It needs internet for sentences you have not heard yet. If it fails, choose a voice under **On this device**.
+
 ## How the streak works
 
 A day counts when you tick at least one habit. One missed day is OK and does not add to the number. Two missed days in a row start it again.
@@ -44,6 +54,7 @@ A day counts when you tick at least one habit. One missed day is OK and does not
 | `index.html`, `styles.css` | The page and its look |
 | `app.js` | The 4 tabs, saving, reading aloud, backup |
 | `story.js` | Scenes, templates, and `writeStory()` |
+| `eleven.js` | The ElevenLabs connection and saved audio |
 | `sw.js`, `manifest.webmanifest`, `icons/` | Installing and offline use |
 
 ## Later: stories written by Claude

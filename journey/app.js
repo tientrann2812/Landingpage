@@ -3,7 +3,7 @@
 //   days: { "YYYY-MM-DD": { done: [habitId], score: 0-100, journal: "" } },
 //   vision: { identity, revenue,
 //             stages: [{ title, goal, doneWhen, milestones: [{ id, text, done }] }] },
-//   scenes: [{ id, text }], stories: { "YYYY-MM-DD": text }, speed: 0.85, voice?: name }
+//   scenes: [{ id, text }], stories: { "YYYY-MM-DD": text }, speed: 0.85, voice?: device voice name or "eleven:<id>" }
 // Each day keeps its own score, so editing habits never changes past days.
 const KEY = 'ryy-journey';
 
@@ -408,6 +408,7 @@ bindListEditor({
 });
 
 // ---------- Reading aloud ----------
+// Two kinds of voice: the ones on the device, and ElevenLabs (see eleven.js).
 // Sentences are spoken one at a time. That gives real pauses between them, and
 // a pause that works on Android, where speechSynthesis.pause() does not.
 const speech = window.speechSynthesis;
@@ -420,45 +421,124 @@ let utterance; // kept here because some browsers drop an unreferenced one
 
 const NOVELTY_VOICES = /^(Albert|Bad News|Bahh|Bells|Boing|Bubbles|Cellos|Fred|Good News|Jester|Junior|Kathy|Organ|Ralph|Superstar|Trinoids|Whisper|Wobble|Zarvox)\b/;
 
-// English voices, best first: natural-sounding ones, then soft female ones.
-function getVoices() {
+// English voices on this device, best first: natural-sounding ones, then soft female ones.
+function getDeviceVoices() {
   const rank = voice => {
     const soft = SOFT_VOICES.findIndex(name => new RegExp(`\\b${name}\\b`, 'i').test(voice.name));
     const natural = /natural|premium|enhanced|neural/i.test(voice.name);
     return (soft < 0 ? 100 : soft) - (natural ? 50 : 0);
   };
-  return speech.getVoices()
+  return (speech?.getVoices() ?? [])
     .filter(v => /^en\b/i.test(v.lang) && !NOVELTY_VOICES.test(v.name))
     .sort((a, b) => rank(a) - rank(b));
 }
 
-function pickVoice() {
-  const voices = getVoices();
+// The id of the chosen ElevenLabs voice, or undefined when a device voice is used.
+const getElevenId = () => eleven?.voices.find(v => 'eleven:' + v.id === state.voice)?.id;
+
+function pickDeviceVoice() {
+  const voices = getDeviceVoices();
   return voices.find(v => v.name === state.voice) ?? voices[0];
 }
 
 function renderVoices() {
-  const voices = getVoices();
-  $('voiceField').hidden = !voices.length;
-  $('voice').replaceChildren(...voices.map(v => new Option(`${v.name} (${v.lang.replace('_', '-')})`, v.name)));
-  $('voice').value = pickVoice()?.name;
+  const group = (label, options) => {
+    const el = Object.assign(document.createElement('optgroup'), { label });
+    el.append(...options);
+    return el;
+  };
+  const device = getDeviceVoices().map(v => new Option(`${v.name} (${v.lang.replace('_', '-')})`, v.name));
+  const ai = (eleven?.voices ?? []).map(v => new Option(v.name, 'eleven:' + v.id));
+  $('voice').replaceChildren(
+    ...(ai.length ? [group('ElevenLabs', ai)] : []),
+    ...(device.length ? [group('On this device', device)] : []),
+  );
+  $('voice').value = getElevenId() ? state.voice : pickDeviceVoice()?.name;
+  $('voiceField').hidden = !ai.length && !device.length;
+  $('elevenForm').hidden = !!eleven;
+  $('elevenOn').hidden = !eleven;
+  $('play').disabled = $('restart').disabled = !speech && !eleven;
 }
 
-function createUtterance(text) {
-  const voice = pickVoice();
+function showSpeechError(message) {
+  $('speechError').textContent = message;
+  $('speechError').hidden = !message;
+}
+
+// iPhones only allow sound that starts inside a tap. Playing a silent clip
+// during the tap lets this same player play the real clips once they arrive.
+const SILENCE = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';
+const player = new Audio();
+
+function unlockPlayer() {
+  if (!getElevenId()) return;
+  player.src = SILENCE;
+  player.play().catch(() => {});
+}
+
+async function sayWithEleven(voiceId, text, onEnd, onError, context) {
+  const current = run;
+  try {
+    const blob = await getClip(voiceId, spoken(text), context);
+    if (current !== run) return;
+    URL.revokeObjectURL(player.src);
+    player.src = URL.createObjectURL(blob);
+    player.playbackRate = state.speed;
+    player.onended = onEnd;
+    await player.play();
+  } catch (error) {
+    // A pause also rejects play(), but then the run has changed.
+    if (current === run) onError(error.message);
+  }
+}
+
+function sayWithDevice(text, onEnd, onError, gentle) {
+  const voice = pickDeviceVoice();
   utterance = new SpeechSynthesisUtterance(spoken(text));
   utterance.lang = voice?.lang ?? 'en-US';
   if (voice) utterance.voice = voice;
-  utterance.rate = state.speed;
-  return utterance;
+  utterance.rate = state.speed * (gentle ? 0.9 : 1);
+  utterance.onend = onEnd;
+  utterance.onerror = () => onError('This voice did not work. Choose another one.');
+  speech.speak(utterance);
 }
 
 $('voice').onchange = e => {
   state.voice = e.target.value;
   save();
   if (playing) return play(); // says the current sentence again in the new voice
-  speech.cancel();
-  speech.speak(createUtterance('I am a woman who keeps her promises to herself.'));
+  stopSpeech();
+  showSpeechError('');
+  unlockPlayer();
+  const sample = IDENTITY_LINES[0];
+  const current = run;
+  const onError = message => { if (current === run) showSpeechError(message); };
+  if (getElevenId()) sayWithEleven(getElevenId(), sample, null, onError);
+  else sayWithDevice(sample, null, onError);
+};
+
+$('elevenForm').onsubmit = async e => {
+  e.preventDefault();
+  $('elevenConnect').disabled = true;
+  $('elevenError').hidden = true;
+  try {
+    await connectEleven($('elevenKey').value.trim());
+    $('elevenKey').value = '';
+    stopSpeech();
+    state.voice = 'eleven:' + eleven.voices[0].id;
+    save();
+    renderVoices();
+    scrollTo(0, 0);
+  } catch (error) {
+    $('elevenError').textContent = error.message;
+    $('elevenError').hidden = false;
+  }
+  $('elevenConnect').disabled = false;
+};
+$('elevenOff').onclick = () => {
+  stopSpeech();
+  disconnectEleven();
+  renderVoices();
 };
 
 const spoken = text => text.replace(/\bRyy\b/gi, 'Ree').replace(/\$(\d+)M\b/g, '$1 million dollar');
@@ -485,6 +565,8 @@ function stopSpeech() {
   playing = false;
   clearTimeout(timer);
   speech?.cancel();
+  player.pause();
+  player.onended = null;
   showPlayer();
 }
 
@@ -496,27 +578,34 @@ function speakNext() {
   }
   const current = run;
   const span = sentences[position];
-  createUtterance(span.textContent);
-  if (isGentle(span)) utterance.rate *= 0.9;
-  utterance.onend = () => {
+  const onEnd = () => {
     if (current !== run) return;
     timer = setTimeout(() => {
       position++;
       speakNext();
     }, pauseAfter(span));
   };
-  utterance.onerror = () => {
+  const onError = message => {
     if (current !== run) return;
     stopSpeech();
-    $('speechError').hidden = false;
+    showSpeechError(message);
   };
   showPlayer();
-  speech.speak(utterance);
+  const voiceId = getElevenId();
+  if (!voiceId) return sayWithDevice(span.textContent, onEnd, onError, isGentle(span));
+  // The sentences around it help the AI voice find the right tone.
+  const textAt = i => (sentences[i] ? spoken(sentences[i].textContent) : '');
+  const contextAt = i => ({ previous_text: textAt(i - 1), next_text: textAt(i + 1) });
+  const here = position;
+  sayWithEleven(voiceId, span.textContent, onEnd, onError, contextAt(here));
+  // Gets the next sentence ready while this one plays.
+  if (sentences[here + 1]) getClip(voiceId, textAt(here + 1), contextAt(here + 1)).catch(() => {});
 }
 
 function play() {
   stopSpeech();
-  $('speechError').hidden = true;
+  showSpeechError('');
+  unlockPlayer();
   playing = true;
   speakNext();
 }
@@ -697,12 +786,8 @@ $('stages').append(...vision.stages.map(createStage));
 renderScenes();
 $('speed').value = state.speed;
 renderSpeed();
-$('play').disabled = $('restart').disabled = !speech;
-$('speechError').hidden = !!speech;
-if (speech) {
-  renderVoices();
-  speech.onvoiceschanged = renderVoices; // many browsers load the list late
-}
+renderVoices();
+if (speech) speech.onvoiceschanged = renderVoices; // many browsers load the list late
 openTodaysStory();
 showTab();
 
