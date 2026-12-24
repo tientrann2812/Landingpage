@@ -81,6 +81,8 @@ const DEFAULT_STAGES = [
   },
 ];
 
+const getDefaultScenes = () => DEFAULT_SCENES.map((text, i) => ({ id: 'c' + (i + 1), text }));
+
 // Scenes and stories saved by an earlier version still contain the old line.
 const OLD_LINE = 'Amazing people like Conor are drawn to me, and I never have to chase.';
 const NEW_LINE = 'Amazing, smart, and successful people want to be around me. We talk for hours about ideas, business, and life. They respect me, and we help each other grow. I never have to chase.';
@@ -89,7 +91,7 @@ function load() {
   const defaults = {
     habits: DEFAULT_HABITS.map((text, i) => ({ id: 'h' + (i + 1), text })),
     days: {},
-    scenes: DEFAULT_SCENES.map((text, i) => ({ id: 'c' + (i + 1), text })),
+    scenes: getDefaultScenes(),
     stories: {},
     speed: 0.85,
     vision: {
@@ -410,6 +412,21 @@ bindListEditor({
     renderScenes();
   },
 });
+
+// Adds back only the default scenes that were deleted. Edited and new scenes stay.
+$('scenesRestore').onclick = () => {
+  const rows = $('scenesEditor').querySelector('.rows');
+  const current = readRows(rows);
+  const missing = getDefaultScenes().filter(d => !current.some(s => s.id === d.id || s.text === d.text));
+  missing.forEach(scene => {
+    rows.querySelector(`[data-id="${scene.id}"]`)?.remove(); // a row that was emptied by hand
+    addRow(rows, scene);
+  });
+  $('scenesInfo').textContent = missing.length
+    ? `Added back: ${missing.length}. Tap “Save scenes” to keep them.`
+    : 'All default scenes are already here.';
+};
+$('scenesEdit').addEventListener('click', () => { $('scenesInfo').textContent = ''; });
 
 // ---------- Reading aloud ----------
 // Two kinds of voice: the ones on the device, and ElevenLabs (see eleven.js).
