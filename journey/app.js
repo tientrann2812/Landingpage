@@ -181,9 +181,10 @@ const longDate = date => date.toLocaleDateString('en-US', { weekday: 'long', mon
 const pad = n => String(n).padStart(2, '0');
 const dateKey = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 
+const EMPTY_DAY = { done: [], score: 0, journal: '' };
 let today; // the date key currently on screen
 
-const getDay = () => state.days[today] ?? { done: [], score: 0, journal: '' };
+const getDay = () => state.days[today] ?? EMPTY_DAY;
 
 function updateDay(changes) {
   const day = { ...getDay(), ...changes };
@@ -231,6 +232,7 @@ document.addEventListener('visibilitychange', () => {
   if (!document.hidden && dateKey(new Date()) !== today) {
     renderToday();
     openTodaysStory();
+    renderProgressTab();
   }
 });
 
@@ -497,8 +499,145 @@ $('speed').addEventListener('input', e => {
   renderSpeed();
 });
 
+// ---------- Progress ----------
+const addDays = (date, n) => new Date(date.getFullYear(), date.getMonth(), date.getDate() + n);
+const scoreOn = date => (state.days[dateKey(date)] ?? EMPTY_DAY).score;
+let monthOffset = 0; // 0 is this month, -1 is last month
+
+// Counts the days with at least one habit done, going back from today until
+// two missed days in a row. Today is not a miss: it is not over yet.
+function getStreak() {
+  const now = new Date();
+  let days = scoreOn(now) ? 1 : 0;
+  let missed = 0;
+  for (let back = 1; missed < 2; back++) {
+    if (scoreOn(addDays(now, -back))) {
+      days++;
+      missed = 0;
+    } else {
+      missed++;
+    }
+  }
+  return days;
+}
+
+function renderStreak() {
+  const now = new Date();
+  const days = getStreak();
+  $('streak').textContent = days + (days === 1 ? ' day' : ' days');
+  $('streakNote').textContent =
+    !days ? 'Tick one habit today to start a new streak.'
+    : scoreOn(now) ? 'You showed up today. One missed day is OK. Never miss twice.'
+    : scoreOn(addDays(now, -1)) ? 'Tick one habit today to add another day.'
+    : 'You missed yesterday, and that is OK. Tick one habit today to keep your streak.';
+}
+
+function renderCalendar() {
+  const now = new Date();
+  const first = new Date(now.getFullYear(), now.getMonth() + monthOffset, 1);
+  const length = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
+  $('month').textContent = first.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+  $('nextMonth').disabled = monthOffset === 0;
+
+  const cells = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(name =>
+    Object.assign(document.createElement('li'), { className: 'weekday', textContent: name }));
+  for (let i = 0; i < length; i++) {
+    const date = addDays(first, i);
+    const key = dateKey(date);
+    const saved = state.days[key];
+    const li = document.createElement('li');
+    li.className = 'day l' + Math.ceil((saved?.score ?? 0) / 100 * 3 + (saved?.score === 100 ? 1 : 0));
+    li.classList.toggle('future', key > today);
+    li.classList.toggle('today', key === today);
+    li.append(i + 1);
+    if (saved) li.append(Object.assign(document.createElement('b'), { textContent: saved.score }));
+    cells.push(li);
+  }
+  cells[7].style.gridColumnStart = (first.getDay() + 6) % 7 + 1; // weeks start on Monday
+  $('calendar').replaceChildren(...cells);
+}
+
+function renderEntries() {
+  const keys = Object.keys(state.days).filter(key => state.days[key].journal.trim()).sort().reverse();
+  $('noEntries').hidden = keys.length > 0;
+  $('entries').replaceChildren(...keys.map(key => {
+    const article = document.createElement('article');
+    const title = document.createElement('h3');
+    const text = document.createElement('p');
+    title.textContent = `${longDate(new Date(key + 'T00:00'))}, ${key.slice(0, 4)}`;
+    text.textContent = state.days[key].journal.trim();
+    article.append(title, text);
+    return article;
+  }));
+}
+
+function renderProgressTab() {
+  renderStreak();
+  renderCalendar();
+  renderEntries();
+}
+
+$('prevMonth').onclick = () => { monthOffset--; renderCalendar(); };
+$('nextMonth').onclick = () => { monthOffset++; renderCalendar(); };
+
+// ---------- Backup ----------
+$('export').onclick = () => {
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' }));
+  link.download = `ryy-journey-${dateKey(new Date())}.json`;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+};
+
+const isItemList = list => Array.isArray(list) && list.every(item => item && item.id && typeof item.text === 'string');
+
+function isBackup(data) {
+  try {
+    return isItemList(data.habits) && isItemList(data.scenes)
+      && Number.isFinite(data.speed) && Number.isFinite(data.vision.revenue)
+      && typeof data.vision.identity === 'string'
+      && data.vision.stages.every(stage => isItemList(stage.milestones))
+      && Object.values(data.stories).every(text => typeof text === 'string')
+      && Object.values(data.days).every(day =>
+        Array.isArray(day.done) && Number.isFinite(day.score) && typeof day.journal === 'string');
+  } catch {
+    return false;
+  }
+}
+
+let backup; // the checked file, waiting for a yes
+
+function askImport(data) {
+  backup = data;
+  $('importConfirm').hidden = !data;
+}
+
+$('import').onclick = () => $('importFile').click();
+$('importFile').onchange = async e => {
+  const [file] = e.target.files;
+  e.target.value = ''; // lets the same file be chosen again
+  if (!file) return;
+  let data;
+  try {
+    data = JSON.parse(await file.text());
+  } catch {}
+  const valid = isBackup(data);
+  $('importError').hidden = valid;
+  askImport(valid ? data : undefined);
+  if (valid) {
+    $('importInfo').textContent = `This backup has ${Object.keys(data.days).length} days. It will replace everything in the app now.`;
+    $('importConfirm').scrollIntoView({ block: 'center' });
+  }
+};
+$('importCancel').onclick = () => askImport();
+$('importReplace').onclick = () => {
+  Object.assign(state, backup);
+  save();
+  if ($('warning').hidden) location.reload();
+};
+
 // ---------- Tabs ----------
-const TABS = ['vision', 'today', 'manifest'];
+const TABS = ['vision', 'today', 'manifest', 'progress'];
 
 function showTab() {
   const hash = location.hash.slice(1);
@@ -507,6 +646,7 @@ function showTab() {
     $('page-' + name).hidden = name !== tab;
     document.querySelector(`nav a[href="#${name}"]`).ariaCurrent = name === tab ? 'page' : null;
   }
+  if (tab === 'progress') renderProgressTab();
   scrollTo(0, 0);
 }
 addEventListener('hashchange', showTab);
@@ -524,3 +664,10 @@ $('speechError').hidden = !!speech;
 speech?.getVoices(); // starts loading the voice list
 openTodaysStory();
 showTab();
+
+// ---------- Installed app ----------
+// Works offline once it has been opened from a web address (not from a file).
+try {
+  if (location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
+  navigator.storage.persist().catch(() => {}); // asks the browser not to clear our data
+} catch {}

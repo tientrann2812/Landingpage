@@ -3,9 +3,12 @@
 <head>
 <meta charset="utf-8">
 <title>Ryy — $1M Journey</title>
-<meta name="claude:search" content="A personal daily habit tracker and journal for building a digital product business. You tick big daily checkboxes, watch a sun rise as the CEO score grows, write a short journal entry, and follow an editable three-stage roadmap with milestones and a revenue bar toward $1M. A new first-person visualization story each day can be read aloud. Soft peach and rose sunrise look, made for a phone.">
+<meta name="claude:search" content="A personal daily habit tracker and journal for building a digital product business. You tick big daily checkboxes, watch a sun rise as the CEO score grows, write a short journal entry, and follow an editable three-stage roadmap with milestones and a revenue bar toward $1M. A new first-person visualization story each day can be read aloud, and a monthly score calendar shows the streak. Soft peach and rose sunrise look, made for a phone.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#ffd3bd">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<meta name="apple-mobile-web-app-title" content="$1M Journey">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -46,7 +49,7 @@
   <section>
     <h2><label for="journal">What did I do today that Future Me would do?</label></h2>
     <textarea id="journal" rows="6" placeholder="Today I…" aria-describedby="hint"></textarea>
-    <p id="hint">Saves as you type.</p>
+    <p id="hint" class="hint">Saves as you type.</p>
   </section>
 </main>
 </div>
@@ -125,10 +128,57 @@
 </main>
 </div>
 
+<div id="page-progress" hidden>
+<header class="sky">
+  <div class="col">
+    <p>Current streak</p>
+    <h1 id="streak"></h1>
+    <p id="streakNote"></p>
+  </div>
+</header>
+
+<main class="col">
+  <section>
+    <div class="head">
+      <button id="prevMonth" type="button" aria-label="Previous month">‹</button>
+      <h2 id="month" aria-live="polite"></h2>
+      <button id="nextMonth" type="button" aria-label="Next month">›</button>
+    </div>
+    <ol id="calendar"></ol>
+    <p class="hint">The number under each date is that day’s CEO score in %. A darker day is a higher score.</p>
+  </section>
+
+  <section>
+    <h2>My journal</h2>
+    <p id="noEntries">Your entries from the Today tab will appear here.</p>
+    <div id="entries"></div>
+  </section>
+
+  <section>
+    <h2>Backup</h2>
+    <p>Your data lives only in this browser. Export a backup file every week and keep it somewhere safe.</p>
+    <div class="actions">
+      <button id="export" class="primary" type="button">Export JSON</button>
+      <button id="import" type="button">Import JSON</button>
+    </div>
+    <input id="importFile" type="file" accept=".json,application/json" aria-label="Backup file" hidden>
+    <div id="importConfirm" hidden>
+      <p id="importInfo"></p>
+      <div class="actions">
+        <button id="importCancel" type="button">Cancel</button>
+        <button id="importReplace" class="primary" type="button">Replace</button>
+      </div>
+    </div>
+    <p id="importError" role="alert" hidden>That file is not a backup from this app. Nothing was changed.</p>
+  </section>
+</main>
+</div>
+
 <nav aria-label="Tabs">
   <a href="#vision">Vision &amp; Plan</a>
   <a href="#today">Today</a>
   <a href="#manifest">Manifest</a>
+  <a href="#progress">Progress</a>
 </nav>
 
 <template id="stageTemplate">
