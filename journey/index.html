@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Ryy — $1M Journey</title>
+<meta name="claude:search" content="A personal daily habit tracker and journal for building a digital product business. You tick big daily checkboxes, watch a sun rise as the CEO score grows, read one prompt a day and write a short journal entry. Soft peach and rose sunrise look, made for a phone.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#ffd3bd">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header id="sky">
+  <div id="sun"></div>
+  <svg viewBox="0 0 400 120" preserveAspectRatio="none" aria-hidden="true">
+    <path d="M0 62C70 20 130 34 200 56S330 84 400 34V120H0Z" fill="#f3a9a0"/>
+    <path d="M0 92C60 60 150 58 230 82S350 96 400 70V120H0Z" fill="#dc8390"/>
+    <path d="M0 112C90 84 180 100 250 104S360 104 400 98V120H0Z" fill="#fff3ec"/>
+  </svg>
+  <div class="col">
+    <p>Ryy — $1M Journey</p>
+    <h1 id="date"></h1>
+    <p id="score" role="status"><strong id="percent"></strong><span id="count"></span></p>
+  </div>
+</header>
+
+<main class="col">
+  <p id="warning" role="alert" hidden>This browser is blocking storage, so today's ticks and journal will not be saved.</p>
+
+  <section id="prompt">
+    <h2>How would she act?</h2>
+    <p id="promptText"></p>
+  </section>
+
+  <section>
+    <div class="head">
+      <h2>CEO mode</h2>
+      <button id="edit" type="button">Edit habits</button>
+    </div>
+    <ul id="habits"></ul>
+    <form id="editor" hidden>
+      <div id="rows"></div>
+      <button id="add" type="button">Add a habit</button>
+      <div class="actions">
+        <button id="cancel" type="button">Cancel</button>
+        <button class="primary">Save habits</button>
+      </div>
+    </form>
+  </section>
+
+  <section>
+    <h2><label for="journal">What did I do today that Future Me would do?</label></h2>
+    <textarea id="journal" rows="6" placeholder="Today I…" aria-describedby="hint"></textarea>
+    <p id="hint">Saves as you type.</p>
+  </section>
+</main>
+<script src="app.js"></script>
+</body>
+</html>
