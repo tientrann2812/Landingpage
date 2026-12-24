@@ -28,6 +28,11 @@ The link is public to anyone who has it, but your data is not: it is only on you
 - Clearing browser data or deleting the app deletes your journal. Go to **Progress → Backup → Export JSON** every week.
 - To move to a new phone: Export on the old one, send yourself the file, then Import on the new one.
 
+## A better reading voice
+
+Choose a voice in **Manifest → Voice**. The list comes from your device, so each phone or computer shows different ones.
+Names with "Natural", "Premium" or "Enhanced" sound the most human. On a computer, Microsoft Edge has free "Natural" voices.
+
 ## How the streak works
 
 A day counts when you tick at least one habit. One missed day is OK and does not add to the number. Two missed days in a row start it again.

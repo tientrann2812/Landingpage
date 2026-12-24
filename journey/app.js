@@ -3,7 +3,7 @@
 //   days: { "YYYY-MM-DD": { done: [habitId], score: 0-100, journal: "" } },
 //   vision: { identity, revenue,
 //             stages: [{ title, goal, doneWhen, milestones: [{ id, text, done }] }] },
-//   scenes: [{ id, text }], stories: { "YYYY-MM-DD": text }, speed: 0.85 }
+//   scenes: [{ id, text }], stories: { "YYYY-MM-DD": text }, speed: 0.85, voice?: name }
 // Each day keeps its own score, so editing habits never changes past days.
 const KEY = 'ryy-journey';
 
@@ -418,16 +418,57 @@ let run = 0; // changes on every start and stop, so late events are ignored
 let timer;
 let utterance; // kept here because some browsers drop an unreferenced one
 
-function pickVoice() {
-  const english = speech.getVoices().filter(v => /^en\b/i.test(v.lang));
-  for (const name of SOFT_VOICES) {
-    const voice = english.find(v => new RegExp(`\\b${name}\\b`, 'i').test(v.name));
-    if (voice) return voice;
-  }
-  return english[0];
+const NOVELTY_VOICES = /^(Albert|Bad News|Bahh|Bells|Boing|Bubbles|Cellos|Fred|Good News|Jester|Junior|Kathy|Organ|Ralph|Superstar|Trinoids|Whisper|Wobble|Zarvox)\b/;
+
+// English voices, best first: natural-sounding ones, then soft female ones.
+function getVoices() {
+  const rank = voice => {
+    const soft = SOFT_VOICES.findIndex(name => new RegExp(`\\b${name}\\b`, 'i').test(voice.name));
+    const natural = /natural|premium|enhanced|neural/i.test(voice.name);
+    return (soft < 0 ? 100 : soft) - (natural ? 50 : 0);
+  };
+  return speech.getVoices()
+    .filter(v => /^en\b/i.test(v.lang) && !NOVELTY_VOICES.test(v.name))
+    .sort((a, b) => rank(a) - rank(b));
 }
 
+function pickVoice() {
+  const voices = getVoices();
+  return voices.find(v => v.name === state.voice) ?? voices[0];
+}
+
+function renderVoices() {
+  const voices = getVoices();
+  $('voiceField').hidden = !voices.length;
+  $('voice').replaceChildren(...voices.map(v => new Option(`${v.name} (${v.lang.replace('_', '-')})`, v.name)));
+  $('voice').value = pickVoice()?.name;
+}
+
+function createUtterance(text) {
+  const voice = pickVoice();
+  utterance = new SpeechSynthesisUtterance(spoken(text));
+  utterance.lang = voice?.lang ?? 'en-US';
+  if (voice) utterance.voice = voice;
+  utterance.rate = state.speed;
+  return utterance;
+}
+
+$('voice').onchange = e => {
+  state.voice = e.target.value;
+  save();
+  if (playing) return play(); // says the current sentence again in the new voice
+  speech.cancel();
+  speech.speak(createUtterance('I am a woman who keeps her promises to herself.'));
+};
+
 const spoken = text => text.replace(/\bRyy\b/gi, 'Ree').replace(/\$(\d+)M\b/g, '$1 million dollar');
+
+// The breathing intro and the last two paragraphs are read more slowly.
+function isGentle(span) {
+  const paragraphs = [...$('story').children];
+  const i = paragraphs.indexOf(span.parentElement);
+  return i === 0 || i >= paragraphs.length - 2;
+}
 
 function pauseAfter(span) {
   if (/^(breathe|hold)\b/i.test(span.textContent)) return 2500;
@@ -455,11 +496,8 @@ function speakNext() {
   }
   const current = run;
   const span = sentences[position];
-  const voice = pickVoice();
-  utterance = new SpeechSynthesisUtterance(spoken(span.textContent));
-  utterance.lang = voice?.lang ?? 'en-US';
-  if (voice) utterance.voice = voice;
-  utterance.rate = state.speed;
+  createUtterance(span.textContent);
+  if (isGentle(span)) utterance.rate *= 0.9;
   utterance.onend = () => {
     if (current !== run) return;
     timer = setTimeout(() => {
@@ -661,7 +699,10 @@ $('speed').value = state.speed;
 renderSpeed();
 $('play').disabled = $('restart').disabled = !speech;
 $('speechError').hidden = !!speech;
-speech?.getVoices(); // starts loading the voice list
+if (speech) {
+  renderVoices();
+  speech.onvoiceschanged = renderVoices; // many browsers load the list late
+}
 openTodaysStory();
 showTab();
 
