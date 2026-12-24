@@ -2,7 +2,8 @@
 // { habits: [{ id, text }],
 //   days: { "YYYY-MM-DD": { done: [habitId], score: 0-100, journal: "" } },
 //   vision: { identity, revenue,
-//             stages: [{ title, goal, doneWhen, milestones: [{ id, text, done }] }] } }
+//             stages: [{ title, goal, doneWhen, milestones: [{ id, text, done }] }] },
+//   scenes: [{ id, text }], stories: { "YYYY-MM-DD": text }, speed: 0.85 }
 // Each day keeps its own score, so editing habits never changes past days.
 const KEY = 'ryy-journey';
 
@@ -84,6 +85,9 @@ function load() {
   const defaults = {
     habits: DEFAULT_HABITS.map((text, i) => ({ id: 'h' + (i + 1), text })),
     days: {},
+    scenes: DEFAULT_SCENES.map((text, i) => ({ id: 'c' + (i + 1), text })),
+    stories: {},
+    speed: 0.85,
     vision: {
       identity: 'I am an entrepreneur who built a $1M digital product business. I keep my promises to myself.',
       revenue: 0,
@@ -150,6 +154,29 @@ const readRows = rows => [...rows.children]
   .map(row => ({ id: row.dataset.id, text: row.querySelector('textarea').value.trim() }))
   .filter(item => item.text);
 
+// Swaps a list for its edit form. onSave gets the new items.
+function bindListEditor({ list, editButton, form, getItems, onSave }) {
+  const rows = form.querySelector('.rows');
+  const show = open => {
+    form.hidden = !open;
+    list.hidden = editButton.hidden = open;
+  };
+  editButton.onclick = () => {
+    rows.replaceChildren();
+    getItems().forEach(item => addRow(rows, item));
+    show(true);
+  };
+  form.querySelector('.add').onclick = () => addRow(rows).focus();
+  form.querySelector('.cancel').onclick = () => show(false);
+  form.onsubmit = e => {
+    e.preventDefault();
+    onSave(readRows(rows));
+    show(false);
+  };
+}
+
+const longDate = date => date.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
+
 // ---------- Today ----------
 const pad = n => String(n).padStart(2, '0');
 const dateKey = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -182,7 +209,7 @@ function renderHabits() {
 function renderToday() {
   const now = new Date();
   today = dateKey(now);
-  $('date').textContent = now.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
+  $('date').textContent = longDate(now);
   const dayNumber = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / 864e5;
   $('promptText').textContent = PROMPTS[dayNumber % PROMPTS.length];
   $('journal').value = getDay().journal;
@@ -201,30 +228,22 @@ $('journal').addEventListener('input', e => updateDay({ journal: e.target.value 
 
 // A phone keeps the app open overnight: start the new day when it comes back.
 document.addEventListener('visibilitychange', () => {
-  if (!document.hidden && dateKey(new Date()) !== today) renderToday();
+  if (!document.hidden && dateKey(new Date()) !== today) {
+    renderToday();
+    openTodaysStory();
+  }
 });
 
-// ---------- Edit habits ----------
-function showEditor(open) {
-  $('editor').hidden = !open;
-  $('habits').hidden = $('edit').hidden = open;
-}
-
-$('edit').onclick = () => {
-  $('rows').replaceChildren();
-  state.habits.forEach(h => addRow($('rows'), h));
-  showEditor(true);
-};
-$('add').onclick = () => addRow($('rows')).focus();
-$('cancel').onclick = () => showEditor(false);
-$('editor').onsubmit = e => {
-  e.preventDefault();
-  state.habits = readRows($('rows'));
-  updateDay({}); // recalculates today's score and saves
-  renderHabits();
-  renderScore();
-  showEditor(false);
-};
+bindListEditor({
+  list: $('habits'), editButton: $('edit'), form: $('editor'),
+  getItems: () => state.habits,
+  onSave: items => {
+    state.habits = items;
+    updateDay({}); // recalculates today's score and saves
+    renderHabits();
+    renderScore();
+  },
+});
 
 // ---------- Vision & Plan ----------
 const { vision } = state;
@@ -322,8 +341,164 @@ function createStage(stage) {
   return el;
 }
 
+// ---------- Manifest ----------
+let storyKey; // the date key of the story on screen
+let sentences = []; // its <span> elements, one per sentence
+
+function openStory(key) {
+  stopSpeech();
+  position = 0;
+  storyKey = key;
+  $('storyDate').textContent = longDate(new Date(key + 'T00:00'));
+  $('rewrite').hidden = key !== today;
+  $('story').replaceChildren(...state.stories[key].split(/\n\s*\n/).map(text => {
+    const p = document.createElement('p');
+    for (const part of text.match(/.+?[.!?…]+["”’)]*(?=\s|$)|.+$/gm) ?? []) {
+      const span = document.createElement('span');
+      span.textContent = part.trim();
+      p.append(span, ' ');
+    }
+    return p;
+  }));
+  sentences = [...$('story').querySelectorAll('span')];
+  $('stories').replaceChildren(...Object.keys(state.stories).sort().reverse().map(k => {
+    const button = Object.assign(document.createElement('button'), {
+      type: 'button', textContent: longDate(new Date(k + 'T00:00')) + (k === today ? ' (today)' : ''),
+      ariaCurrent: k === key ? 'true' : null,
+    });
+    button.onclick = () => { openStory(k); scrollTo(0, 0); };
+    const li = document.createElement('li');
+    li.append(button);
+    return li;
+  }));
+}
+
+async function newStory() {
+  const key = today;
+  state.stories[key] = await writeStory({ vision, scenes: state.scenes });
+  save();
+  openStory(key);
+}
+
+function openTodaysStory() {
+  if (state.stories[today]) openStory(today);
+  else newStory();
+}
+
+$('rewrite').onclick = async () => {
+  await newStory();
+  scrollTo(0, 0);
+};
+
+function renderScenes() {
+  $('scenes').replaceChildren(...state.scenes.map(scene =>
+    Object.assign(document.createElement('li'), { textContent: scene.text })));
+}
+
+bindListEditor({
+  list: $('scenes'), editButton: $('scenesEdit'), form: $('scenesEditor'),
+  getItems: () => state.scenes,
+  onSave: items => {
+    state.scenes = items;
+    save();
+    renderScenes();
+  },
+});
+
+// ---------- Reading aloud ----------
+// Sentences are spoken one at a time. That gives real pauses between them, and
+// a pause that works on Android, where speechSynthesis.pause() does not.
+const speech = window.speechSynthesis;
+const SOFT_VOICES = ['Ava', 'Samantha', 'Allison', 'Serena', 'Jenny', 'Aria', 'Sonia', 'Karen', 'Moira', 'Zira', 'Female', 'Google US English'];
+let position = 0; // index of the next sentence to speak
+let playing = false;
+let run = 0; // changes on every start and stop, so late events are ignored
+let timer;
+let utterance; // kept here because some browsers drop an unreferenced one
+
+function pickVoice() {
+  const english = speech.getVoices().filter(v => /^en\b/i.test(v.lang));
+  for (const name of SOFT_VOICES) {
+    const voice = english.find(v => new RegExp(`\\b${name}\\b`, 'i').test(v.name));
+    if (voice) return voice;
+  }
+  return english[0];
+}
+
+const spoken = text => text.replace(/\bRyy\b/gi, 'Ree').replace(/\$(\d+)M\b/g, '$1 million dollar');
+
+function pauseAfter(span) {
+  if (/^(breathe|hold)\b/i.test(span.textContent)) return 2500;
+  return span.parentElement.lastElementChild === span ? 1300 : 600;
+}
+
+function showPlayer() {
+  $('play').textContent = playing ? 'Pause' : position ? 'Resume' : 'Play';
+  sentences.forEach((span, i) => span.classList.toggle('speaking', playing && i === position));
+}
+
+function stopSpeech() {
+  run++;
+  playing = false;
+  clearTimeout(timer);
+  speech?.cancel();
+  showPlayer();
+}
+
+function speakNext() {
+  if (position >= sentences.length) {
+    position = 0;
+    stopSpeech();
+    return;
+  }
+  const current = run;
+  const span = sentences[position];
+  const voice = pickVoice();
+  utterance = new SpeechSynthesisUtterance(spoken(span.textContent));
+  utterance.lang = voice?.lang ?? 'en-US';
+  if (voice) utterance.voice = voice;
+  utterance.rate = state.speed;
+  utterance.onend = () => {
+    if (current !== run) return;
+    timer = setTimeout(() => {
+      position++;
+      speakNext();
+    }, pauseAfter(span));
+  };
+  utterance.onerror = () => {
+    if (current !== run) return;
+    stopSpeech();
+    $('speechError').hidden = false;
+  };
+  showPlayer();
+  speech.speak(utterance);
+}
+
+function play() {
+  stopSpeech();
+  $('speechError').hidden = true;
+  playing = true;
+  speakNext();
+}
+
+$('play').onclick = () => (playing ? stopSpeech() : play());
+$('restart').onclick = () => {
+  position = 0;
+  play();
+};
+
+function renderSpeed() {
+  $('speedValue').textContent = state.speed.toFixed(2) + '×';
+}
+
+$('speed').addEventListener('input', e => {
+  state.speed = e.target.valueAsNumber; // used from the next sentence on
+  save();
+  renderSpeed();
+});
+
 // ---------- Tabs ----------
-const TABS = ['vision', 'today'];
+const TABS = ['vision', 'today', 'manifest'];
 
 function showTab() {
   const hash = location.hash.slice(1);
@@ -341,4 +516,11 @@ renderIdentity();
 renderRevenue();
 $('revenue').value = vision.revenue || '';
 $('stages').append(...vision.stages.map(createStage));
+renderScenes();
+$('speed').value = state.speed;
+renderSpeed();
+$('play').disabled = $('restart').disabled = !speech;
+$('speechError').hidden = !!speech;
+speech?.getVoices(); // starts loading the voice list
+openTodaysStory();
 showTab();

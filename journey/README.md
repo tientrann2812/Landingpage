@@ -3,7 +3,7 @@
 A personal daily companion app. Plain HTML, CSS and JavaScript: nothing to install or build.
 All data stays in the browser (localStorage).
 
-**Status:** the Today and Vision & Plan tabs work. Still to come: Manifest, Progress, Export/Import, and installing it as an app (PWA).
+**Status:** the Vision & Plan, Today and Manifest tabs work. Still to come: Progress, Export/Import, and installing it as an app (PWA).
 
 ## Run it on your computer
 

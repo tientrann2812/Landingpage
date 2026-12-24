@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Ryy — $1M Journey</title>
-<meta name="claude:search" content="A personal daily habit tracker and journal for building a digital product business. You tick big daily checkboxes, watch a sun rise as the CEO score grows, write a short journal entry, and follow an editable three-stage roadmap with milestones and a revenue bar toward $1M. Soft peach and rose sunrise look, made for a phone.">
+<meta name="claude:search" content="A personal daily habit tracker and journal for building a digital product business. You tick big daily checkboxes, watch a sun rise as the CEO score grows, write a short journal entry, and follow an editable three-stage roadmap with milestones and a revenue bar toward $1M. A new first-person visualization story each day can be read aloud. Soft peach and rose sunrise look, made for a phone.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#ffd3bd">
 <link rel="stylesheet" href="styles.css">
@@ -35,9 +35,9 @@
     <ul id="habits" class="checklist"></ul>
     <form id="editor" class="editor" hidden>
       <div id="rows" class="rows"></div>
-      <button id="add" type="button">Add a habit</button>
+      <button class="add" type="button">Add a habit</button>
       <div class="actions">
-        <button id="cancel" type="button">Cancel</button>
+        <button class="cancel" type="button">Cancel</button>
         <button class="primary">Save habits</button>
       </div>
     </form>
@@ -80,9 +80,55 @@
 </main>
 </div>
 
+<div id="page-manifest" hidden>
+<header class="sky">
+  <div class="col">
+    <p>My story</p>
+    <h1 id="storyDate"></h1>
+    <div class="player">
+      <button id="play" class="primary" type="button">Play</button>
+      <button id="restart" type="button">Restart</button>
+    </div>
+    <label class="field" for="speed">Speed <span id="speedValue"></span></label>
+    <input id="speed" type="range" min="0.6" max="1.2" step="0.05">
+    <p id="speechError" role="alert" hidden>This browser cannot read aloud. Try Safari on iPhone or Chrome on Android.</p>
+  </div>
+</header>
+
+<main class="col">
+  <section>
+    <article id="story"></article>
+    <button id="rewrite" type="button">Write a different story for today</button>
+  </section>
+
+  <section>
+    <div class="head">
+      <h2>My scenes</h2>
+      <button id="scenesEdit" type="button">Edit scenes</button>
+    </div>
+    <p>Each story uses 3 of these. Write them in the present tense, starting with “I”.</p>
+    <ul id="scenes" class="scenes"></ul>
+    <form id="scenesEditor" class="editor" hidden>
+      <div class="rows"></div>
+      <button class="add" type="button">Add a scene</button>
+      <div class="actions">
+        <button class="cancel" type="button">Cancel</button>
+        <button class="primary">Save scenes</button>
+      </div>
+    </form>
+  </section>
+
+  <section>
+    <h2>All my stories</h2>
+    <ul id="stories"></ul>
+  </section>
+</main>
+</div>
+
 <nav aria-label="Tabs">
   <a href="#vision">Vision &amp; Plan</a>
   <a href="#today">Today</a>
+  <a href="#manifest">Manifest</a>
 </nav>
 
 <template id="stageTemplate">
@@ -109,6 +155,7 @@
     </form>
   </section>
 </template>
+<script src="story.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
